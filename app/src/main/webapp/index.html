@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion de Stock</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        h1 { font-size: 2.5em; margin-bottom: 10px; }
+        .content { padding: 40px; }
+        .form-section {
+            background: #f8f9fa;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+        }
+        h2 { color: #667eea; margin-bottom: 20px; }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th {
+            background: #667eea;
+            color: white;
+            padding: 15px;
+            text-align: left;
+        }
+        td {
+            padding: 15px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        tr:hover {
+            background: #f8f9fa;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🏢 Gestion de Stock</h1>
+            <p>Système de gestion moderne et efficace</p>
+        </header>
+        
+        <div class="content">
+            <div id="successMsg" class="success"></div>
+            <div id="errorMsg" class="error"></div>
+            
+            <div class="form-section">
+                <h2>➕ Ajouter un Article</h2>
+                <form id="articleForm">
+                    <div class="form-group">
+                        <label>Description</label>
+                        <input type="text" id="description" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Quantité</label>
+                        <input type="number" id="quantite" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Prix Unitaire (MRU)</label>
+                        <input type="number" step="0.01" id="prix" required>
+                    </div>
+                    <button type="submit">Ajouter l'article</button>
+                </form>
+            </div>
+
+            <div class="form-section">
+                <h2>📋 Liste des Articles</h2>
+                <button onclick="loadArticles()" style="margin-bottom: 20px;">🔄 Actualiser</button>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Description</th>
+                            <th>Quantité</th>
+                            <th>Prix Unitaire</th>
+                        </tr>
+                    </thead>
+                    <tbody id="articlesTable">
+                        <tr><td colspan="4" style="text-align:center">Chargement...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Charger les articles au démarrage
+        window.onload = () => {
+            loadArticles();
+        };
+
+        // Soumettre le formulaire
+        document.getElementById('articleForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const article = {
+                description: document.getElementById('description').value,
+                quantite: parseFloat(document.getElementById('quantite').value),
+                prixUnitaire: parseFloat(document.getElementById('prix').value)
+            };
+
+            try {
+                const response = await fetch('/gestionstock/api/articles', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(article)
+                });
+
+                if (response.ok) {
+                    showSuccess('✅ Article ajouté avec succès !');
+                    document.getElementById('articleForm').reset();
+                    loadArticles();
+                } else {
+                    showError('❌ Erreur lors de l\'ajout');
+                }
+            } catch (error) {
+                showError('❌ Erreur : ' + error.message);
+            }
+        });
+
+        // Charger tous les articles
+        async function loadArticles() {
+            try {
+                const response = await fetch('/gestionstock/api/articles');
+                const articles = await response.json();
+                
+                const tbody = document.getElementById('articlesTable');
+                
+                if (articles.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center">Aucun article</td></tr>';
+                } else {
+                    tbody.innerHTML = articles.map(art => `
+                        <tr>
+                            <td>${art.idArticle}</td>
+                            <td>${art.description}</td>
+                            <td>${art.quantite}</td>
+                            <td>${art.prixUnitaire} MRU</td>
+                        </tr>
+                    `).join('');
+                }
+            } catch (error) {
+                showError('❌ Erreur chargement : ' + error.message);
+            }
+        }
+
+        function showSuccess(msg) {
+            const el = document.getElementById('successMsg');
+            el.textContent = msg;
+            el.style.display = 'block';
+            setTimeout(() => el.style.display = 'none', 3000);
+        }
+
+        function showError(msg) {
+            const el = document.getElementById('errorMsg');
+            el.textContent = msg;
+            el.style.display = 'block';
+            setTimeout(() => el.style.display = 'none', 3000);
+        }
+    </script>
+</body>
+</html>
